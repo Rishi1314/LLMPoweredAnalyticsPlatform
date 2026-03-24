@@ -1,0 +1,10 @@
+New-Item .gitignore -ItemType File
+```
+Open it in VS Code and paste this:
+```
+.env
+venv/
+__pycache__/
+*.pyc
+*.pkl
+.DS_Store
