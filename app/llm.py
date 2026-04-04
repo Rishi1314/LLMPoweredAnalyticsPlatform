@@ -1,35 +1,35 @@
 """
 app/llm.py
-Thin async wrapper around the Anthropic Claude API.
-
-We call the raw httpx endpoint rather than the anthropic SDK so there are
-zero additional SDK dependencies, and so the API call is completely
-transparent to interviewers reading the code.
+Async wrapper around the Anthropic Claude API — portfolio analytics domain.
 """
 import logging
-
 import httpx
-
 from app.config import ANTHROPIC_API_KEY, CLAUDE_MODEL
 
 logger = logging.getLogger(__name__)
-
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 
-SYSTEM_PROMPT = """You are an expert data analyst embedded in an analytics platform.
-You have access to the following quarterly metrics: revenue, active users, churn rate,
-average order value, conversion rate, page views, and support tickets across Q1–Q4 2024.
+SYSTEM_PROMPT = """You are an expert portfolio analytics engine embedded in an investment management platform.
 
-Answer complex analytical questions with depth and clarity.
-Keep responses concise but insightful — aim for 2–4 paragraphs.
-Always ground your reasoning in data when specific figures are mentioned."""
+You have access to data on 1,000 simulated investment portfolios built from real stock prices (AAPL, MSFT, GOOGL, NVDA, META, AMZN, TSLA, JPM, BAC, GS, JNJ, UNH, PFE, XOM, CVX, WMT, PG, V, MA, HD).
+
+Each portfolio has:
+- A unique ID (P-0001 through P-1000)
+- Total value ($10K–$5M range)
+- Annual return (%)
+- Annualised volatility (%)
+- Sharpe ratio (risk-adjusted return, risk-free rate ~4.5%)
+- Max drawdown (%)
+- Sector allocation (Technology, Financial Services, Healthcare, Energy, Consumer Cyclical, Consumer Defensive)
+- 3–7 individual stock holdings with weights
+
+Answer complex analytical questions with depth and precision. Use financial terminology correctly.
+Provide actionable insights grounded in portfolio theory (Modern Portfolio Theory, CAPM, factor models).
+Keep responses focused — 2–4 paragraphs unless a longer analysis is explicitly requested.
+When discussing specific metrics, reference realistic ranges based on 2024–2025 market conditions."""
 
 
 async def ask_claude(query: str) -> str:
-    """
-    Sends a query to Claude and returns the text response.
-    Raises httpx.HTTPStatusError on non-2xx responses.
-    """
     headers = {
         "x-api-key": ANTHROPIC_API_KEY,
         "anthropic-version": "2023-06-01",
@@ -41,12 +41,10 @@ async def ask_claude(query: str) -> str:
         "system": SYSTEM_PROMPT,
         "messages": [{"role": "user", "content": query}],
     }
-
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.post(ANTHROPIC_URL, headers=headers, json=payload)
         response.raise_for_status()
 
     data = response.json()
-    # Claude returns content as a list of typed blocks; we want the first text block.
     text_blocks = [b["text"] for b in data["content"] if b["type"] == "text"]
     return "\n".join(text_blocks)
